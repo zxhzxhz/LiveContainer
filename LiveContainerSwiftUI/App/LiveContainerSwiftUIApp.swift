@@ -109,6 +109,12 @@ struct LiveContainerSwiftUIApp : SwiftUI.App {
         
         DataManager.shared.model.appDataFolderNames = tempAppDataFolderNames
         DataManager.shared.model.tweakFolderNames = tempTweakFolderNames
+        // Re-start the built-in HTTP API server when it was left enabled.
+        if LCUtils.appGroupUserDefault.bool(forKey: "LCHTTPServerEnabled") {
+            DispatchQueue.main.async {
+                LCHTTPServer.shared.startIfEnabled()
+            }
+        }
     }
     
     var body: some Scene {
