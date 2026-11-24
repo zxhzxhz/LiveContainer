@@ -213,13 +213,19 @@ final class LCSandboxFileManager {
         // Moving a symlink itself is safe, but never follow it out of bounds.
         try requireNotSymlinkOutsideRoot(sourceURL, rootURL: sourceRoot, virtualPath: fromVirtual)
 
-        let sourceStandardPath = sourceURL.standardizedFileURL.path
-        let destinationStandardPath = destinationURL.standardizedFileURL.path
-        if sourceStandardPath == destinationStandardPath {
+        if sourceURL.path == destinationURL.path {
             return
         }
-        if destinationStandardPath.hasPrefix(sourceStandardPath + "/") {
+        let sourceResolvedPath = sourceURL.resolvingSymlinksInPath().standardizedFileURL.path
+        let destinationResolvedPath = destinationURL.resolvingSymlinksInPath().standardizedFileURL.path
+        if Self.hasAncestor(destinationURL, resolvedPath: destinationResolvedPath,
+                            item: sourceURL, itemResolvedPath: sourceResolvedPath)
+            || Self.hasAncestor(sourceURL, resolvedPath: sourceResolvedPath,
+                                item: destinationURL, itemResolvedPath: destinationResolvedPath) {
             throw LCSandboxFSException.accessDeniedPathTraversal(toVirtual)
+        }
+        if sourceResolvedPath == destinationResolvedPath {
+            return
         }
 
         if fm.fileExists(atPath: destinationURL.path) {
@@ -231,6 +237,28 @@ final class LCSandboxFileManager {
             try fm.createDirectory(at: destinationURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         }
         try fm.moveItem(at: sourceURL, to: destinationURL)
+    }
+
+    private static func hasAncestor(_ ancestor: URL, resolvedPath: String,
+                                    item: URL, itemResolvedPath: String) -> Bool {
+        let resolvedPrefix = resolvedPath == "/" ? "/" : resolvedPath + "/"
+        if item.path.hasPrefix(ancestor.path + "/")
+            || (itemResolvedPath != resolvedPath && itemResolvedPath.hasPrefix(resolvedPrefix)) {
+            return true
+        }
+
+        // A symlink can redirect the final path away from an ancestor we still
+        // traverse. Missing destination components may also prevent full resolution.
+        var child = item
+        while true {
+            let parent = child.deletingLastPathComponent()
+            guard !parent.path.isEmpty, parent.path != child.path else { return false }
+            let parentResolvedPath = parent.resolvingSymlinksInPath().standardizedFileURL.path
+            if parentResolvedPath == resolvedPath || parentResolvedPath.hasPrefix(resolvedPrefix) {
+                return true
+            }
+            child = parent
+        }
     }
 
     func deleteItem(virtualPath: String) throws {

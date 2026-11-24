@@ -202,9 +202,9 @@ final class LCHTTPServer: ObservableObject {
                 parameters.requiredLocalEndpoint = NWEndpoint.hostPort(host: .ipv4(.loopback), port: nwPort)
             }
             let nwListener = try NWListener(using: parameters, on: nwPort)
-            nwListener.stateUpdateHandler = { [weak self] state in
+            nwListener.stateUpdateHandler = { [weak self, weak nwListener] state in
                 Task { @MainActor in
-                    guard let self else { return }
+                    guard let self, let nwListener, self.listener === nwListener else { return }
                     switch state {
                     case .ready:
                         self.isRunning = true
@@ -213,9 +213,12 @@ final class LCHTTPServer: ObservableObject {
                     case .failed(let error):
                         self.isRunning = false
                         self.lastError = error.localizedDescription
+                        nwListener.cancel()
+                        self.listener = nil
                         self.syncHostBackgroundKeepAlive()
                     case .cancelled:
                         self.isRunning = false
+                        self.listener = nil
                         self.syncHostBackgroundKeepAlive()
                     default:
                         break
@@ -386,11 +389,14 @@ final class LCHTTPConnectionSession {
     private func consume(_ data: Data) {
         if !headerParsed {
             headerBuffer.append(data)
-            if headerBuffer.count > Self.maxHeaderSize {
-                finishWithError(status: 431, message: "Request header too large")
+            guard let terminatorRange = headerBuffer.range(of: Self.headerTerminator) else {
+                if headerBuffer.count > Self.maxHeaderSize {
+                    finishWithError(status: 431, message: "Request header too large")
+                }
                 return
             }
-            guard let terminatorRange = headerBuffer.range(of: Self.headerTerminator) else {
+            guard terminatorRange.lowerBound <= Self.maxHeaderSize else {
+                finishWithError(status: 431, message: "Request header too large")
                 return
             }
             let headerData = headerBuffer.subdata(in: 0..<terminatorRange.lowerBound)
@@ -413,6 +419,11 @@ final class LCHTTPConnectionSession {
                     finishRequest()
                 }
             } else {
+                // 0 字节的流式上传（S2Arm 资源包里的空文件、空清单标记）也要先建一个空临时文件：
+                //   否则 uploadResponse 见 bodyFileURL == nil 直接 400 Missing file body，接口就建不出空文件
+                if isStreamingBody {
+                    guard prepareStreamingBodyFile() else { return }
+                }
                 finishRequest()
             }
             return
@@ -521,7 +532,15 @@ final class LCHTTPConnectionSession {
         receivedBodyLength += Int64(chunk.count)
 
         if isStreamingBody {
-            bodyFileHandle?.write(Data(chunk))
+            guard let bodyFileHandle else {
+                finishWithError(status: 500, message: "Cannot write temporary upload file")
+                return
+            }
+            do {
+                try bodyFileHandle.write(contentsOf: Data(chunk))
+            } catch {
+                finishWithError(status: 500, message: "Cannot write temporary upload file: \(error.localizedDescription)")
+            }
         } else {
             inMemoryBody.append(Data(chunk))
         }

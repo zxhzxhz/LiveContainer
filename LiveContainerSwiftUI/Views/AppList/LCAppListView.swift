@@ -172,10 +172,25 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
         case app(LCAppModel)
     }
 
-    /// Folders first, then root-level apps - exactly the order they are drawn.
+    /// Hidden apps are focusable only when their banners are actually visible.
+    private var focusableHiddenApps: [LCAppModel] {
+        guard sharedModel.isHiddenAppUnlocked else {
+            return []
+        }
+        if LCUtils.appGroupUserDefault.bool(forKey: "LCStrictHiding") {
+            return filteredHiddenApps
+        }
+        guard !sharedModel.hiddenApps.isEmpty else {
+            return []
+        }
+        return filteredHiddenApps
+    }
+
+    /// Folders first, then root-level apps and visible hidden apps - exactly the order they are drawn.
     private var focusableItems: [FocusableHomeItem] {
         var items: [FocusableHomeItem] = displayedFolders.map { .folder($0.id) }
         items.append(contentsOf: visibleApps.map { .app($0) })
+        items.append(contentsOf: focusableHiddenApps.map { .app($0) })
         return items
     }
 
@@ -258,7 +273,13 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
                                 }
                                 
                                 ForEach(filteredHiddenApps, id: \.self) { app in
-                                    LCAppBanner(appModel: app, delegate: self)
+                                    LCAppBanner(
+                                        appModel: app,
+                                        delegate: self,
+                                        isControllerFocused: isFocused(.app(app)),
+                                        quickActionNonce: controllerActionApp == app ? quickActionNonce : 0
+                                    )
+                                    .id(FocusableHomeItem.app(app))
                                 }
                                 .transition(.scale)
                                 
@@ -281,7 +302,13 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
                             }
                             ForEach(filteredHiddenApps, id: \.self) { app in
                                 if sharedModel.isHiddenAppUnlocked {
-                                    LCAppBanner(appModel: app, delegate: self)
+                                    LCAppBanner(
+                                        appModel: app,
+                                        delegate: self,
+                                        isControllerFocused: isFocused(.app(app)),
+                                        quickActionNonce: controllerActionApp == app ? quickActionNonce : 0
+                                    )
+                                    .id(FocusableHomeItem.app(app))
                                 } else {
                                     LCAppSkeletonBanner()
                                 }
@@ -734,10 +761,14 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
     
     /// Drops folder assignments whose app does not exist anymore.
     func pruneFolderAssignments() {
-        guard !sharedModel.apps.isEmpty else {
+        // Do not prune while neither app list has loaded yet. Hidden-only installs
+        // are valid too and must retain their folder assignment metadata.
+        guard !sharedModel.apps.isEmpty || !sharedModel.hiddenApps.isEmpty else {
             return
         }
-        let validIds = Set(sharedModel.apps.compactMap { LCAppSortManager.shared.getUniqueIdentifier(for: $0) })
+        let validIds = Set((sharedModel.apps + sharedModel.hiddenApps).compactMap {
+            LCAppSortManager.shared.getUniqueIdentifier(for: $0)
+        })
         folderManager.prune(validAppIds: validIds)
     }
     
