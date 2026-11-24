@@ -15,8 +15,11 @@ Dependencies/OpenSSL.xcframework
 # 一键编译脚本与说明文档（依赖本机 WSL2 + Docker-OSX 环境）
 /build-local.sh
 /BUILD-LOCAL.md
-# 无 GUI 调试辅助工具（QMP 截图 / OCR / 差分 / 死锁判定 / SideStore 打包）
-/tools/
+# 本地调试辅助工具（客户端例外纳入版本管理）
+/tools/*
+!/tools/LiveContainerClient.py
+!/tools/启动 LiveContainer Client.bat
+!/tools/README-LiveContainerClient.md
 # 会话临时文件、备份与崩溃日志
 /tmp/
 /backups/
