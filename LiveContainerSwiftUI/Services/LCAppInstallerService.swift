@@ -233,6 +233,7 @@ final class LCAppInstallerService {
             finalNewApp.enableBackgroundKeepAlive = appToReplace.appInfo.enableBackgroundKeepAlive
             finalNewApp.lastLaunched = appToReplace.appInfo.lastLaunched
             finalNewApp.jitLaunchScriptJs = appToReplace.appInfo.jitLaunchScriptJs
+            finalNewApp.helperProcessesSupport = appToReplace.appInfo.helperProcessesSupport
             finalNewApp.multitaskSpecified = appToReplace.appInfo.multitaskSpecified
             finalNewApp.classicMode = appToReplace.appInfo.classicMode
             finalNewApp.autoSaveDisabled = false
