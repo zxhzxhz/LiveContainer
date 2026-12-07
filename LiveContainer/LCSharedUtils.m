@@ -123,6 +123,13 @@ NSString* FBSOpenApplicationOptionKeyPayloadURL = @"__PayloadURL";
     return [nud objectForKey:@"LCCertificatePassword"];
 }
 
++ (BOOL)isPrimaryLiveContainer {
+    // Bootstrap preserves the host scheme before a guest replaces mainBundle.
+    // LiveProcess may inherit that scheme, but it is not the host app process.
+    return !NSUserDefaults.isLiveProcess && !NSUserDefaults.isSideStore
+        && [NSUserDefaults.lcAppUrlScheme.lowercaseString isEqualToString:@"livecontainer"];
+}
+
 + (BOOL)launchToGuestAppWithClassicMode:(NSUInteger)classicMode {
     void (^completionHandler)(BOOL) = ^(BOOL success) {
         // syscall(SYS_ptrace, PT_DENY_ATTACH, 0, 0, 0);

@@ -15,9 +15,8 @@ import UIKit
 @MainActor
 public final class LCHTTPGuestBootstrap: NSObject {
     @objc public static func startIfEnabledInGuestMode() {
-        guard UserDefaults.lcGuestAppId() != nil,
-              !UserDefaults.isLiveProcess(),
-              !UserDefaults.isSideStore() else {
+        guard LCSharedUtils.isPrimaryLiveContainer(),
+              UserDefaults.lcGuestAppId() != nil else {
             return
         }
         guard LCHTTPServer.shared.isEnabled else {
@@ -93,6 +92,7 @@ final class LCHTTPServer: ObservableObject {
     private var keepAliveStatusObserver: NSObjectProtocol?
 
     private init() {
+        guard LCSharedUtils.isPrimaryLiveContainer() else { return }
         foregroundObserver = NotificationCenter.default.addObserver(
             forName: UIApplication.willEnterForegroundNotification,
             object: nil,
@@ -119,8 +119,14 @@ final class LCHTTPServer: ObservableObject {
     // MARK: Configuration
 
     var isEnabled: Bool {
-        get { LCUtils.appGroupUserDefault.bool(forKey: "LCHTTPServerEnabled") }
+        get {
+            LCSharedUtils.isPrimaryLiveContainer()
+                && LCUtils.appGroupUserDefault.bool(forKey: "LCHTTPServerEnabled")
+        }
         set {
+            // This preference is shared with LC2/LC3; never clear it to disable
+            // the server locally in those instances.
+            guard LCSharedUtils.isPrimaryLiveContainer() else { return }
             LCUtils.appGroupUserDefault.set(newValue, forKey: "LCHTTPServerEnabled")
             if newValue {
                 start()

@@ -168,79 +168,81 @@ struct LCSettingsView: View {
                     }
                 }
 
-                Section {
-                    Toggle(isOn: $httpServerEnabled) {
-                        Text("lc.settings.httpAPI.enabled".loc)
-                    }
-                    if httpServerEnabled {
-                        HStack {
-                            Text("lc.settings.httpAPI.port".loc)
-                            Spacer()
-                            TextField("8080", text: $httpServerPortText)
-                                .keyboardType(.numberPad)
-                                .multilineTextAlignment(.trailing)
-                                .onChange(of: httpServerPortText) { newValue in
-                                    applyHTTPPort(newValue)
-                                }
+                if LCSharedUtils.isPrimaryLiveContainer() {
+                    Section {
+                        Toggle(isOn: $httpServerEnabled) {
+                            Text("lc.settings.httpAPI.enabled".loc)
                         }
-                        Toggle(isOn: $httpServerLoopbackOnly) {
-                            Text("lc.settings.httpAPI.loopbackOnly".loc)
-                        }
-                        Toggle(isOn: $httpServerBackgroundKeepAliveEnabled) {
-                            Text("lc.settings.httpAPI.backgroundKeepAlive".loc)
-                        }
-                        HStack {
-                            Text("lc.settings.httpAPI.token".loc)
-                            Spacer()
-                            Text(httpToken)
-                                .font(.system(.footnote, design: .monospaced))
-                                .foregroundStyle(.gray)
-                                .lineLimit(1)
-                                .truncationMode(.middle)
-                                .textSelection(.enabled)
-                            Button {
-                                UIPasteboard.general.string = httpToken
-                                successInfo = "lc.settings.httpAPI.tokenCopied".loc
-                                successShow = true
-                            } label: {
-                                Image(systemName: "doc.on.doc")
+                        if httpServerEnabled {
+                            HStack {
+                                Text("lc.settings.httpAPI.port".loc)
+                                Spacer()
+                                TextField("8080", text: $httpServerPortText)
+                                    .keyboardType(.numberPad)
+                                    .multilineTextAlignment(.trailing)
+                                    .onChange(of: httpServerPortText) { newValue in
+                                        applyHTTPPort(newValue)
+                                    }
                             }
-                            .buttonStyle(.borderless)
-                        }
-                        Button("lc.settings.httpAPI.regenerate".loc) {
-                            httpToken = httpServer.regenerateToken()
-                        }
-                        HStack {
-                            Text("lc.settings.httpAPI.status".loc)
-                            Spacer()
-                            if httpServer.isRunning {
-                                Label("lc.settings.httpAPI.running".loc, systemImage: "checkmark.circle.fill")
-                                    .foregroundStyle(.green)
-                            } else {
-                                Label("lc.settings.httpAPI.stopped".loc, systemImage: "xmark.circle")
-                                    .foregroundStyle(.secondary)
+                            Toggle(isOn: $httpServerLoopbackOnly) {
+                                Text("lc.settings.httpAPI.loopbackOnly".loc)
                             }
-                        }
-                        if httpServerBackgroundKeepAliveEnabled {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("lc.settings.httpAPI.keepAliveStatus".loc)
-                                    .font(.subheadline)
-                                Text(httpServer.keepAliveStatus)
-                                    .font(.footnote)
-                                    .foregroundStyle(.secondary)
+                            Toggle(isOn: $httpServerBackgroundKeepAliveEnabled) {
+                                Text("lc.settings.httpAPI.backgroundKeepAlive".loc)
+                            }
+                            HStack {
+                                Text("lc.settings.httpAPI.token".loc)
+                                Spacer()
+                                Text(httpToken)
+                                    .font(.system(.footnote, design: .monospaced))
+                                    .foregroundStyle(.gray)
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
                                     .textSelection(.enabled)
+                                Button {
+                                    UIPasteboard.general.string = httpToken
+                                    successInfo = "lc.settings.httpAPI.tokenCopied".loc
+                                    successShow = true
+                                } label: {
+                                    Image(systemName: "doc.on.doc")
+                                }
+                                .buttonStyle(.borderless)
+                            }
+                            Button("lc.settings.httpAPI.regenerate".loc) {
+                                httpToken = httpServer.regenerateToken()
+                            }
+                            HStack {
+                                Text("lc.settings.httpAPI.status".loc)
+                                Spacer()
+                                if httpServer.isRunning {
+                                    Label("lc.settings.httpAPI.running".loc, systemImage: "checkmark.circle.fill")
+                                        .foregroundStyle(.green)
+                                } else {
+                                    Label("lc.settings.httpAPI.stopped".loc, systemImage: "xmark.circle")
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                            if httpServerBackgroundKeepAliveEnabled {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text("lc.settings.httpAPI.keepAliveStatus".loc)
+                                        .font(.subheadline)
+                                    Text(httpServer.keepAliveStatus)
+                                        .font(.footnote)
+                                        .foregroundStyle(.secondary)
+                                        .textSelection(.enabled)
+                                }
+                            }
+                            if let error = httpServer.lastError, !error.isEmpty {
+                                Text(error)
+                                    .font(.footnote)
+                                    .foregroundStyle(.red)
                             }
                         }
-                        if let error = httpServer.lastError, !error.isEmpty {
-                            Text(error)
-                                .font(.footnote)
-                                .foregroundStyle(.red)
-                        }
+                    } header: {
+                        Text("lc.settings.httpAPI".loc)
+                    } footer: {
+                        Text("lc.settings.httpAPI.desc".loc)
                     }
-                } header: {
-                    Text("lc.settings.httpAPI".loc)
-                } footer: {
-                    Text("lc.settings.httpAPI.desc".loc)
                 }
                 
                 Section {
@@ -471,6 +473,7 @@ struct LCSettingsView: View {
             }
             .navigationBarTitle("lc.tabView.settings".loc)
             .onChange(of: httpServerEnabled) { enabled in
+                guard LCSharedUtils.isPrimaryLiveContainer() else { return }
                 httpServer.isEnabled = enabled
                 if enabled {
                     httpToken = httpServer.apiToken
@@ -478,11 +481,13 @@ struct LCSettingsView: View {
                 }
             }
             .onChange(of: httpServerLoopbackOnly) { _ in
+                guard LCSharedUtils.isPrimaryLiveContainer() else { return }
                 if httpServerEnabled {
                     httpServer.restart()
                 }
             }
             .onChange(of: httpServerBackgroundKeepAliveEnabled) { _ in
+                guard LCSharedUtils.isPrimaryLiveContainer() else { return }
                 httpServer.syncHostBackgroundKeepAlive()
             }
             .alert("lc.common.error".loc, isPresented: $errorShow){
@@ -552,11 +557,13 @@ struct LCSettingsView: View {
         }
         .navigationViewStyle(StackNavigationViewStyle())
         .onAppear() {
-            if httpToken.isEmpty {
-                httpToken = httpServer.apiToken
-            }
-            if httpServerPortText.isEmpty {
-                httpServerPortText = String(httpServer.port)
+            if LCSharedUtils.isPrimaryLiveContainer() {
+                if httpToken.isEmpty {
+                    httpToken = httpServer.apiToken
+                }
+                if httpServerPortText.isEmpty {
+                    httpServerPortText = String(httpServer.port)
+                }
             }
             if !isViewAppeared {
                 guard sharedModel.selectedTab == .settings, let link = sharedModel.deepLink else { return }
@@ -573,7 +580,8 @@ struct LCSettingsView: View {
     }
     
     private func applyHTTPPort(_ newValue: String) {
-        guard let value = Int(newValue), (1024...65535).contains(value) else {
+        guard LCSharedUtils.isPrimaryLiveContainer(),
+              let value = Int(newValue), (1024...65535).contains(value) else {
             return
         }
         let stored = LCUtils.appGroupUserDefault.integer(forKey: "LCHTTPServerPort")

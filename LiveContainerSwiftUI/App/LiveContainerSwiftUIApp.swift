@@ -12,8 +12,9 @@ struct LiveContainerSwiftUIApp : SwiftUI.App {
     
     init() {
         DataManager.shared.loadWorkspaceData()
-        // Re-start the built-in HTTP API server when it was left enabled.
-        if LCUtils.appGroupUserDefault.bool(forKey: "LCHTTPServerEnabled") {
+        // The HTTP preference is shared, but only the primary instance serves it.
+        if LCSharedUtils.isPrimaryLiveContainer(),
+           LCUtils.appGroupUserDefault.bool(forKey: "LCHTTPServerEnabled") {
             DispatchQueue.main.async {
                 LCHTTPServer.shared.startIfEnabled()
             }

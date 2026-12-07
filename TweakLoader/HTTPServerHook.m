@@ -1,13 +1,15 @@
 #import "../LiveContainer/utils.h"
+#import "../LiveContainer/LCSharedUtils.h"
 #import <dlfcn.h>
 #import <objc/message.h>
 
 __attribute__((constructor))
 static void LCHTTPServerGuestHookInit(void) {
-    // Only inject into single-app guest processes; skip the main UI process
-    // (LCLoadTweaksToSelf), LiveProcess.appex (host already runs the server),
+    // Only inject into the primary LiveContainer's single-app guest processes;
+    // skip secondary instances, the main UI (LCLoadTweaksToSelf), LiveProcess,
     // SideStore, and apps with Hide LiveContainer enabled.
-    if (!NSUserDefaults.lcGuestAppId || NSUserDefaults.isLiveProcess || NSUserDefaults.isSideStore) {
+    Class sharedUtils = NSClassFromString(@"LCSharedUtils");
+    if (![sharedUtils isPrimaryLiveContainer] || !NSUserDefaults.lcGuestAppId) {
         return;
     }
     if ([NSUserDefaults.guestAppInfo[@"hideLiveContainer"] boolValue]) {
@@ -20,7 +22,8 @@ static void LCHTTPServerGuestHookInit(void) {
     // Defer dlopen until after LCBootstrap finishes dlopen_nolock and the guest
     // app enters its main runloop.
     dispatch_async(dispatch_get_main_queue(), ^{
-        if (![NSUserDefaults.lcSharedDefaults boolForKey:@"LCHTTPServerEnabled"]) {
+        if (![sharedUtils isPrimaryLiveContainer]
+            || ![NSUserDefaults.lcSharedDefaults boolForKey:@"LCHTTPServerEnabled"]) {
             return;
         }
         NSBundle *hostBundle = NSUserDefaults.lcMainBundle;

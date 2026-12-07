@@ -13,8 +13,8 @@ Dependencies/OpenSSL.xcframework
 # 编译产物
 /dist/
 # 一键编译脚本与说明文档（依赖本机 WSL2 + Docker-OSX 环境）
-/build-local.sh
-/BUILD-LOCAL.md
+/build-local*.sh
+/BUILD-LOCAL*.md
 # 本地调试辅助工具（客户端例外纳入版本管理）
 /tools/*
 !/tools/LiveContainerClient.py
@@ -26,10 +26,36 @@ Dependencies/OpenSSL.xcframework
 /crashlog/
 /cache/
 /logs/
-/build-seeingcalendar.sh
+/build-seeingcalendar*.sh
 *.bak*
 __pycache__/
 
 # ==== 个人笔记（本地文件，不进版本库）====
 /LiveContainer 个人 Fork 增强改造：代码修改与实施技术规范（AI Agent 落地指南）.md
 /过程记录及教训.md
+
+# ==== 独立实验项目与参考资料（仅本地）====
+/LiveContainer-Ultimate/
+/cytus2/
+/txm-demo/
+/docs/*.html
+/docs/*_files/
+/docs/_blog_extracted.txt
+
+# ==== Agent 配置、会话记录与未实施方案 ====
+/.agents/
+/.claude/
+/.codex/
+/.dsh/
+AGENTS.md
+AGENTS.local.md
+CLAUDE.md
+CLAUDE.local.md
+CODEX.md
+GEMINI.md
+/docs/*-PLAN.md
+
+# 本机连接信息与 Token，公开 API 文档只使用占位符
+/docs/*.local.md
+/docs/*.local.json
+.lcapi-gui.json

@@ -15,7 +15,11 @@
 
 ### 1.1 在 App 内启用
 
-`设置 (Settings) → HTTP API`：
+HTTP API 仅在**主 LiveContainer 实例**提供。第二、第三 LiveContainer 不启动监听，也不显示 HTTP 设置分组；共享的启用开关、端口和 Token 保留供主实例使用。
+
+主实例运行单应用 Guest 时仍可按原有设置启动 HTTP 服务；LiveProcess 多任务扩展和内置 SideStore 不独立启动服务。
+
+在主实例中进入 `设置 (Settings) → HTTP API`：
 
 | 项 | 说明 | 默认 |
 | :--- | :--- | :--- |
@@ -623,4 +627,3 @@ python lcapi.py verify "RomFS.img" "$DOCS/RomFS.img"
 | 4 | 连接失败（端口未监听、地址不可达、App 不在前台）|
 | 5 | `verify` md5 不一致 |
 | 130 | 用户中断 |
-
