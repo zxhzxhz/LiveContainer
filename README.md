@@ -122,8 +122,6 @@ Some apps may experience issues with their file pickers or not be able to apply 
 Unfortunately, not all apps work in LiveContainer, so we have a [compatibility list](https://github.com/LiveContainer/LiveContainer/labels/compatibility) to tell if there is apps that have issues. If they aren't on this list, then it's likely going run. However, if it doesn't work, please make an [issue](https://github.com/LiveContainer/LiveContainer/issues/new/choose) about it.
 
 ## Building
-Download [OpenSSL xcframework](https://github.com/krzyzanowskim/OpenSSL/releases), decompress and put it in Depencencies.
-
 Open Xcode, edit `DEVELOPMENT_TEAM[config=Debug]` in `xcconfigs/Global.xcconfig` to your team id and compile.
 
 ## UI folders (this fork)
@@ -164,11 +162,8 @@ so installing the official LiveContainer over this build only makes the folder f
 - A simple tweak injector, which loads CydiaSubstrate and loads tweaks.
 - Injected to every app you install in LiveContainer.
 
-### ZSign
-- The app signer shipped with LiveContainer.
-- Originally made by [zhlynn](https://github.com/zhlynn/zsign).
-- LiveContainer uses [Feather's](https://github.com/khcrysalis/Feather) version of ZSign modified by khcrysalis.
-- Changes are made to meet LiveContainer's needs.
+### codesign
+- Uses Apple's Security.framework to sign apps and tweaks on-device.
 
 ## How does it work?
 
@@ -236,12 +231,14 @@ so installing the official LiveContainer over this build only makes the folder f
 - @slds1 for dynamic color feature
 - @Vishram1123 for iOS 26+ JIT Script Support
 - @StephenDev0 for AltStore source support
+- @SideStore for P12 pasring code
+- @claration for original Security.framework signer implementation
 
 ---
 
 ## 相比官方版本的改动列表 (Changes compared to Upstream)
 
-本项目基于官方最新主线（commit `b7cfda6`）进行 rebase 与功能增强，主要改动如下：
+本项目已同步官方主线（commit `5e25b29`），并保留以下功能增强：
 
 ### 1. 后台无感保活全面升级 (iOS 26+ Native Background Keep-Alive & Robust Fallback)
 - **全新 iOS 26+ API 适配**：引入 Apple iOS 26+ 规范的 `BGContinuedProcessingTask` 后台任务架构，替代旧版保活方案，解决高版本 iOS 系统中后台任务易被系统挂起（Freeze）或超时终止（Watchdog Kill）的问题。
