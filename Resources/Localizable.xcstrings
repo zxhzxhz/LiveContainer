@@ -23603,6 +23603,75 @@
         }
       }
     },
+    "lc.settings.githubSources" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub Sources"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub 源"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub 來源"
+          }
+        }
+      }
+    },
+    "lc.settings.githubSources.apiToken" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API Token"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API 令牌"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API 權杖"
+          }
+        }
+      }
+    },
+    "lc.settings.githubSources.description" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leave blank for anonymous requests. A GitHub token can increase API rate limits, but requests may still be rate limited. The token is used only for GitHub API requests, never for app downloads."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "留空时使用匿名请求。GitHub 令牌可提高 API 限额，但请求仍可能受到限流。令牌仅用于 GitHub API 请求，不用于应用下载。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "留空時使用匿名請求。GitHub 權杖可提高 API 額度，但請求仍可能受到速率限制。權杖僅用於 GitHub API 請求，不用於 App 下載。"
+          }
+        }
+      }
+    },
     "lc.settings.httpAPI" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -30358,6 +30427,236 @@
         }
       }
     },
+    "lc.sources.error.updateBundleMismatch" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The downloaded app does not match the installed app."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下载的应用与已安装的应用不匹配。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下載的 App 與已安裝的 App 不相符。"
+          }
+        }
+      }
+    },
+    "lc.sources.github.error.authentication" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub authentication failed (HTTP 401). Check the API token in Settings and its repository access."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub 身份验证失败（HTTP 401）。请检查设置中的 API 令牌及其仓库访问权限。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub 驗證失敗（HTTP 401）。請檢查設定中的 API 權杖及其儲存庫存取權限。"
+          }
+        }
+      }
+    },
+    "lc.sources.github.error.forbidden" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub denied the API request (HTTP 403). Check repository access and rate limits. An API token in Settings can increase limits, but requests may still be rate limited."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub API 请求未获准（HTTP 403）。请检查仓库访问权限和请求限额。在设置中填写 API 令牌可提高限额，但请求仍可能受到限流。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub API 請求未獲准（HTTP 403）。請檢查儲存庫存取權限與請求額度。在設定中填寫 API 權杖可提高額度，但請求仍可能受到速率限制。"
+          }
+        }
+      }
+    },
+    "lc.sources.github.error.http %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub API request failed (HTTP %@). Try again later."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub API 请求失败（HTTP %@）。请稍后重试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub API 請求失敗（HTTP %@）。請稍後再試。"
+          }
+        }
+      }
+    },
+    "lc.sources.github.error.invalidRepository" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter a GitHub repository URL or owner/repo."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请输入 GitHub 仓库网址或 owner/repo。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請輸入 GitHub 儲存庫網址或 owner/repo。"
+          }
+        }
+      }
+    },
+    "lc.sources.github.error.malformed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub returned invalid release data. A published stable release with valid asset download URLs is required."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub 返回的发布数据无效。需要已发布的稳定版本及有效的资源下载链接。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub 傳回的發行資料無效。需要已發布的穩定版本及有效的資產下載連結。"
+          }
+        }
+      }
+    },
+    "lc.sources.github.error.network %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The GitHub API request could not be completed: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub API 网络请求失败：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub API 網路請求失敗：%@"
+          }
+        }
+      }
+    },
+    "lc.sources.github.error.noAssets %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The latest GitHub release (%@) has no IPA or TIPA assets."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新 GitHub 发布版本（%@）中没有 IPA 或 TIPA 资源。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新 GitHub 發行版本（%@）中沒有 IPA 或 TIPA 資產。"
+          }
+        }
+      }
+    },
+    "lc.sources.github.error.notFound" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The GitHub repository or its latest stable release was not found (HTTP 404). Check the URL, release availability, and token access for private repositories."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未找到 GitHub 仓库或其最新稳定发布版本（HTTP 404）。请检查网址、发布状态，以及私有仓库的令牌访问权限。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找不到 GitHub 儲存庫或其最新穩定發行版本（HTTP 404）。請檢查網址、發行狀態，以及私人儲存庫的權杖存取權限。"
+          }
+        }
+      }
+    },
+    "lc.sources.github.error.rateLimited" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub API rate limit reached (HTTP 429). Wait before retrying. An API token in Settings can increase limits, but requests may still be rate limited."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已触及 GitHub API 请求限额（HTTP 429）。请等待后重试。在设置中填写 API 令牌可提高限额，但请求仍可能受到限流。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已達 GitHub API 請求額度（HTTP 429）。請等候後再試。在設定中填寫 API 權杖可提高額度，但請求仍可能受到速率限制。"
+          }
+        }
+      }
+    },
     "lc.sources.loading" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -30548,6 +30847,29 @@
         }
       }
     },
+    "lc.sources.manage.githubHint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accepts GitHub repository URLs or owner/repo. Only IPA/TIPA assets in the latest release are shown."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "支持 GitHub 仓库网址或 owner/repo。仅显示最新发布版本中的 IPA/TIPA 资源。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "支援 GitHub 儲存庫網址或 owner/repo。僅顯示最新發行版本中的 IPA/TIPA 資產。"
+          }
+        }
+      }
+    },
     "lc.sources.manage.manual" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -30697,6 +31019,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无可用的推荐源。"
+          }
+        }
+      }
+    },
+    "lc.sources.manage.urlPlaceholder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Source JSON URL or GitHub owner/repo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "源 JSON 网址或 GitHub owner/repo"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "來源 JSON 網址或 GitHub owner/repo"
           }
         }
       }
@@ -31413,6 +31758,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此來源無應用程式。"
+          }
+        }
+      }
+    },
+    "lc.sources.update" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新"
+          }
+        }
+      }
+    },
+    "lc.sources.update.accessibility %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新 %@"
           }
         }
       }

@@ -1,5 +1,96 @@
 import Foundation
 
+/// The source's identity and version are independent of the IPA's real bundle ID
+/// and CFBundleShortVersionString (in particular for GitHub release assets).
+struct LCSourceInstallContext: Codable, Equatable {
+    let sourceURL: URL
+    let bundleIdentifier: String
+    let version: String
+    let buildVersion: String?
+    let releaseDate: Date?
+    let downloadURL: URL
+
+    func isNewer(than installed: LCSourceInstallContext) -> Bool {
+        guard sourceURL == installed.sourceURL,
+              bundleIdentifier == installed.bundleIdentifier else { return false }
+        let comparison = Self.compareVersions(version, installed.version)
+        if comparison != .orderedSame {
+            return comparison == .orderedDescending
+        }
+        if let buildVersion, let oldBuild = installed.buildVersion, buildVersion != oldBuild {
+            return Self.compareVersions(buildVersion, oldBuild) == .orderedDescending
+        }
+        // A release can replace an asset without changing its version number.
+        if let releaseDate, let oldDate = installed.releaseDate, releaseDate != oldDate {
+            return releaseDate > oldDate
+        }
+        return false
+    }
+
+    private static func compareVersions(_ lhs: String, _ rhs: String) -> ComparisonResult {
+        func normalized(_ value: String) -> String {
+            var result = value.trimmingCharacters(in: .whitespacesAndNewlines)
+            if result.first?.lowercased() == "v", result.dropFirst().first?.isNumber == true {
+                result.removeFirst()
+            }
+            // SemVer build metadata does not affect precedence.
+            return String(result.split(separator: "+", maxSplits: 1).first ?? "")
+        }
+        let left = normalized(lhs).split(separator: "-", maxSplits: 1).map(String.init)
+        let right = normalized(rhs).split(separator: "-", maxSplits: 1).map(String.init)
+        let leftCore = (left.first ?? "").split(separator: ".").map(String.init)
+        let rightCore = (right.first ?? "").split(separator: ".").map(String.init)
+        for index in 0..<max(leftCore.count, rightCore.count) {
+            let a = index < leftCore.count ? leftCore[index] : "0"
+            let b = index < rightCore.count ? rightCore[index] : "0"
+            let result = a.compare(b, options: [.numeric, .caseInsensitive])
+            if result != .orderedSame { return result }
+        }
+        if left.count != right.count {
+            return left.count == 1 ? .orderedDescending : .orderedAscending
+        }
+        guard left.count > 1 else { return .orderedSame }
+        let leftPre = left[1].split(separator: ".").map(String.init)
+        let rightPre = right[1].split(separator: ".").map(String.init)
+        for index in 0..<min(leftPre.count, rightPre.count) {
+            let a = leftPre[index], b = rightPre[index]
+            let aNumeric = !a.isEmpty && a.allSatisfy(\.isNumber)
+            let bNumeric = !b.isEmpty && b.allSatisfy(\.isNumber)
+            if aNumeric != bNumeric { return aNumeric ? .orderedAscending : .orderedDescending }
+            let result = a.compare(b, options: aNumeric ? .numeric : .literal)
+            if result != .orderedSame { return result }
+        }
+        if leftPre.count == rightPre.count { return .orderedSame }
+        return leftPre.count < rightPre.count ? .orderedAscending : .orderedDescending
+    }
+}
+
+extension LCAppInfo {
+    var sourceInstallContext: LCSourceInstallContext? {
+        get { sourceContext(forKey: "LCSourceInstallRecord") }
+        set { setSourceContext(newValue, forKey: "LCSourceInstallRecord") }
+    }
+
+    var availableSourceUpdate: LCSourceInstallContext? {
+        get { sourceContext(forKey: "LCSourceAvailableUpdate") }
+        set { setSourceContext(newValue, forKey: "LCSourceAvailableUpdate") }
+    }
+
+    private func sourceContext(forKey key: String) -> LCSourceInstallContext? {
+        guard let data = info()[key] as? Data else { return nil }
+        return try? JSONDecoder().decode(LCSourceInstallContext.self, from: data)
+    }
+
+    private func setSourceContext(_ context: LCSourceInstallContext?, forKey key: String) {
+        if let context, let data = try? JSONEncoder().encode(context) {
+            info()[key] = data
+        } else {
+            info().removeObject(forKey: key)
+        }
+        save()
+    }
+}
+
 protocol LCAppModelDelegate {
     func closeNavigationView()
     func changeAppVisibility(app : LCAppModel)
@@ -16,6 +107,7 @@ class LCAppModel: ObservableObject, Hashable {
     @Published var isAppRunning = false
     @Published var isSigningInProgress = false
     @Published var signProgress = 0.0
+    @Published var sourceUpdate: LCSourceInstallContext? = nil
     private var observer : NSKeyValueObservation?
     
     @Published var uiIsJITNeeded : Bool {
@@ -212,6 +304,11 @@ class LCAppModel: ObservableObject, Hashable {
         self.uiRemark = appInfo.remark ?? ""
         self.uiIs32bit = appInfo.is32bit
         self.uiIs32bitEmulator = appInfo.is32bitEmulator
+        if let installed = appInfo.sourceInstallContext,
+           let update = appInfo.availableSourceUpdate,
+           update.isNewer(than: installed) {
+            self.sourceUpdate = update
+        }
         for container in uiContainers {
             if container.folderName == uiDefaultDataFolder {
                 self.uiSelectedContainer = container;

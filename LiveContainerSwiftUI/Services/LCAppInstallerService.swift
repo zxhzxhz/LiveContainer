@@ -178,16 +178,21 @@ final class LCAppInstallerService {
         appRelativePath: String,
         outputFolder: URL,
         appToReplace: LCAppModel?,
-        progress: Progress?
+        progress: Progress?,
+        sourceContext: LCSourceInstallContext? = nil
     ) async throws -> LCFinalizedInstallResult {
         let fm = FileManager.default
-        if fm.fileExists(atPath: outputFolder.path) {
-            try fm.removeItem(at: outputFolder)
-        }
         try fm.createDirectory(at: outputFolder.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try fm.moveItem(at: appBundleURL, to: outputFolder)
-
-        guard let finalNewApp = LCAppInfo(bundlePath: outputFolder.path) else {
+        // Source downloads stay in the caller's work directory until signing succeeds.
+        // Keep the installed copy available if preparation fails or is cancelled.
+        if sourceContext == nil {
+            if fm.fileExists(atPath: outputFolder.path) {
+                try fm.removeItem(at: outputFolder)
+            }
+            try fm.moveItem(at: appBundleURL, to: outputFolder)
+        }
+        let preparationURL = sourceContext == nil ? outputFolder : appBundleURL
+        guard let finalNewApp = LCAppInfo(bundlePath: preparationURL.path) else {
             throw LCInstallerError.infoPlistUnreadable
         }
         finalNewApp.relativeBundlePath = appRelativePath
@@ -210,8 +215,34 @@ final class LCAppInstallerService {
             }, forceSign: false)
         }
 
+        if sourceContext != nil {
+            guard signSucceeded else {
+                throw LCInstallerError.signingFailed(signError?.loc ?? "lc.utils.initSigningError".loc)
+            }
+            try Task.checkCancellation()
+            if let appToReplace {
+                let model = DataManager.shared.model
+                guard (model.apps + model.hiddenApps).contains(where: { $0 === appToReplace }),
+                      appToReplace.appInfo.bundlePath() == outputFolder.path,
+                      appToReplace.bundleIdentifier == finalNewApp.bundleIdentifier() else {
+                    throw LCInstallerError.appNotFound
+                }
+                for container in appToReplace.appInfo.containers {
+                    if let runningLC = LCSharedUtils.getContainerUsingLCScheme(withFolderName: container.folderName) {
+                        throw LCInstallerError.containerInUse(runningLC)
+                    }
+                }
+                _ = try fm.replaceItemAt(outputFolder, withItemAt: appBundleURL, options: .usingNewMetadataOnly)
+            } else {
+                try fm.moveItem(at: appBundleURL, to: outputFolder)
+            }
+            finalNewApp.setBundlePath(outputFolder.path)
+        }
+
         if let appToReplace {
             finalNewApp.autoSaveDisabled = true
+            finalNewApp.remark = appToReplace.appInfo.remark
+            finalNewApp.selected32BitEmulator = appToReplace.appInfo.selected32BitEmulator
             finalNewApp.isLocked = appToReplace.appInfo.isLocked
             finalNewApp.isHidden = appToReplace.appInfo.isHidden
             finalNewApp.isJITNeeded = appToReplace.appInfo.isJITNeeded
@@ -242,6 +273,11 @@ final class LCAppInstallerService {
             finalNewApp.spoofSDKVersion = true
         }
         finalNewApp.installationDate = Date.now
+        // Write attribution only after the bundle has reached its final location.
+        // Explicit file/API installs do not inherit potentially stale source data
+        // from the previous bundle or an imported LCAppInfo.plist.
+        finalNewApp.sourceInstallContext = sourceContext
+        finalNewApp.availableSourceUpdate = nil
 
         let sharedModel = DataManager.shared.model
         let newAppModel = LCAppModel(appInfo: finalNewApp, delegate: defaultAppDelegate)

@@ -14,68 +14,61 @@ public final class DownloadHelper : ObservableObject {
     @Published var isDownloading = false
     @Published var cancelled = false
     private var downloadTask: URLSessionDownloadTask?
-    private var continuation: UnsafeContinuation<(), Never>?
-    
+    private var activeDownload: UUID?
+
+    @MainActor
     func download(url: URL, to: URL) async throws {
-        var ansError: Error? = nil
-
-        await MainActor.run {
-            cancelled = false
-            
-            downloadProgress = 0.0
-            downloadedSize = 0
-            totalSize = 0
-            
-            isDownloading = true
+        guard activeDownload == nil else { throw LCInstallerError.installInProgress }
+        let id = UUID()
+        activeDownload = id
+        cancelled = false
+        downloadProgress = 0
+        downloadedSize = 0
+        totalSize = 0
+        isDownloading = true
+        defer {
+            activeDownload = nil
+            downloadTask = nil
+            isDownloading = false
         }
-        
-        await withUnsafeContinuation { c in
-            continuation = c
-            
-            let bgConfig = URLSessionConfiguration.background(withIdentifier: "com.livecontainer.download.\(UUID().uuidString)")
-            let session = URLSession(configuration: bgConfig, delegate: DownloadDelegate(progressCallback: { progress, downloaded, total in
-                Task{ await MainActor.run {
-                    self.downloadProgress = progress
-                    self.downloadedSize = downloaded
-                    self.totalSize = total
-                }}
-            }, completeCallback: {tempFileURL, error in
-                Task{ await MainActor.run {
-                    self.isDownloading = false
-                }}
-                if let error {
-                    print(error)
-                    ansError = error
-                }
-                if let tempFileURL {
+
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            let configuration = URLSessionConfiguration.background(withIdentifier: "com.livecontainer.download.\(id)")
+            let delegate = DownloadDelegate(progressCallback: { progress, downloaded, total in
+                guard self.activeDownload == id, !self.cancelled else { return }
+                self.downloadProgress = progress
+                self.downloadedSize = downloaded
+                self.totalSize = total
+            }, completeCallback: { temporaryURL, error in
+                // Delegate callbacks and cancellation are serialized on the main queue.
+                // Consume the completion once, even if cancellation races a finished download.
+                guard self.activeDownload == id else { return }
+                self.activeDownload = nil
+                if self.cancelled {
+                    continuation.resume()
+                } else if let error {
+                    continuation.resume(throwing: error)
+                } else if let temporaryURL {
                     do {
-                        let fm = FileManager.default
-                        print(to)
-                        try fm.moveItem(at: tempFileURL, to: to)
+                        try FileManager.default.moveItem(at: temporaryURL, to: to)
+                        continuation.resume()
                     } catch {
-                        ansError = error
+                        continuation.resume(throwing: error)
                     }
+                } else {
+                    continuation.resume(throwing: URLError(.badServerResponse))
                 }
-                if self.continuation != nil {
-                    c.resume()
-                }
-
-            }), delegateQueue: .main)
-
+            })
+            let session = URLSession(configuration: configuration, delegate: delegate, delegateQueue: .main)
             downloadTask = session.downloadTask(with: url)
             downloadTask?.resume()
-        }
-        if let ansError {
-            throw ansError
+            session.finishTasksAndInvalidate()
         }
     }
-    
+
     func cancel() {
-        if let continuation {
-            continuation.resume()
-        }
+        guard activeDownload != nil else { return }
         cancelled = true
-        continuation = nil
         downloadTask?.cancel()
         isDownloading = false
     }

@@ -56,6 +56,8 @@ struct LCSettingsView: View {
     @AppStorage("dynamicColors", store: LCUtils.appGroupUserDefault) var dynamicColors = true
     @AppStorage("darkModeIcon", store: LCUtils.appGroupUserDefault) var darkModeIcon = false
     
+    @State private var gitHubAPIToken = ""
+    @State private var savedGitHubAPIToken = ""
     @AppStorage("LCSideJITServerAddress", store: LCUtils.appGroupUserDefault) var sideJITServerAddress : String = ""
     @AppStorage("LCDeviceUDID", store: LCUtils.appGroupUserDefault) var deviceUDID: String = ""
     @AppStorage("LCJITEnablerType", store: LCUtils.appGroupUserDefault) var JITEnabler: JITEnablerType = .SideJITServer
@@ -245,6 +247,32 @@ struct LCSettingsView: View {
                     }
                 }
                 
+                Section {
+                    HStack {
+                        SecureField("lc.settings.githubSources.apiToken".loc, text: $gitHubAPIToken)
+                            .textInputAutocapitalization(.never)
+                            .disableAutocorrection(true)
+                            .onSubmit { saveGitHubToken() }
+                        if gitHubAPIToken != savedGitHubAPIToken {
+                            Button("lc.common.done".loc) { saveGitHubToken() }
+                                .buttonStyle(.borderless)
+                        }
+                    }
+                    .onAppear {
+                        do {
+                            savedGitHubAPIToken = try LCGitHubToken.read()
+                            gitHubAPIToken = savedGitHubAPIToken
+                        } catch {
+                            errorInfo = error.localizedDescription
+                            errorShow = true
+                        }
+                    }
+                } header: {
+                    Text("lc.settings.githubSources".loc)
+                } footer: {
+                    Text("lc.settings.githubSources.description".loc)
+                }
+
                 Section {
                     if JITEnabler == .SideJITServer || JITEnabler == .JITStreamerEBLegacy {
                         HStack {
@@ -579,6 +607,18 @@ struct LCSettingsView: View {
         }
     }
     
+    private func saveGitHubToken() {
+        let value = gitHubAPIToken.trimmingCharacters(in: .whitespacesAndNewlines)
+        do {
+            try LCGitHubToken.save(value)
+            gitHubAPIToken = value
+            savedGitHubAPIToken = value
+        } catch {
+            errorInfo = error.localizedDescription
+            errorShow = true
+        }
+    }
+
     private func applyHTTPPort(_ newValue: String) {
         guard LCSharedUtils.isPrimaryLiveContainer(),
               let value = Int(newValue), (1024...65535).contains(value) else {

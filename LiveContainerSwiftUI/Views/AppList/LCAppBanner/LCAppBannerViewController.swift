@@ -45,6 +45,7 @@ final class LCAppBannerViewController: UIViewController, UIContextMenuInteractio
 
         preferredContentSize = CGSize(width: 0, height: LCAppBannerRootView.bannerHeight)
         bannerView.runControl.addTarget(self, action: #selector(runButtonTapped), for: .touchUpInside)
+        bannerView.updateControl.addTarget(self, action: #selector(updateButtonTapped), for: .touchUpInside)
         bannerView.addInteraction(UIContextMenuInteraction(delegate: self))
 
         let doubleTapGesture = UITapGestureRecognizer(target: self, action: #selector(bannerDoubleTapped))
@@ -179,11 +180,27 @@ final class LCAppBannerViewController: UIViewController, UIContextMenuInteractio
     }
 
     @objc private func bannerDoubleTapped(_ gestureRecognizer: UITapGestureRecognizer) {
-        let location = gestureRecognizer.location(in: bannerView.runControl)
-        guard !bannerView.runControl.bounds.contains(location) else {
-            return
+        for control in [bannerView.runControl, bannerView.updateControl] where !control.isHidden {
+            let location = gestureRecognizer.location(in: control)
+            guard !control.point(inside: location, with: nil) else {
+                return
+            }
         }
         openSettings()
+    }
+
+    @objc private func updateButtonTapped() {
+        guard let update = configuration.model.sourceUpdate else {
+            return
+        }
+        NotificationCenter.default.post(
+            name: NSNotification.InstallAppNotification,
+            object: [
+                "url": update.downloadURL,
+                "sourceInstallContext": update,
+                "updateTarget": configuration.model
+            ]
+        )
     }
 
     @objc private func runButtonTapped() {

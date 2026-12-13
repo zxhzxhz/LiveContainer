@@ -197,6 +197,11 @@ final class AltStoreSourcesViewModel: ObservableObject {
         sources.removeAll { $0.id == item.id }
         persistSources()
         removeCache(for: item.url)
+        for model in DataManager.shared.model.apps + DataManager.shared.model.hiddenApps
+            where model.appInfo.sourceInstallContext?.sourceURL == item.url {
+            model.sourceUpdate = nil
+            model.appInfo.availableSourceUpdate = nil
+        }
     }
     
     func refreshSource(_ item: SourceItem) async {
@@ -215,7 +220,7 @@ final class AltStoreSourcesViewModel: ObservableObject {
     }
     
     private func refreshSource(url: URL) async {
-        guard let index = sources.firstIndex(where: { $0.url == url }) else {
+        guard let index = sources.firstIndex(where: { $0.url == url }), !sources[index].isLoading else {
             return
         }
         sources[index].isLoading = true
@@ -230,6 +235,7 @@ final class AltStoreSourcesViewModel: ObservableObject {
             sources[sourceIndex].lastUpdated = now
             sources[sourceIndex].isLoading = false
             storeCache(data, for: url, updatedAt: now)
+            updateInstalledApps(from: source, sourceURL: url)
         } catch {
             // Keep whatever cache we already decoded: a failed manual refresh
             // must never blank out a previously rendered source.
@@ -240,6 +246,26 @@ final class AltStoreSourcesViewModel: ObservableObject {
         }
     }
     
+    private func updateInstalledApps(from source: AltStoreSource, sourceURL: URL) {
+        let models = DataManager.shared.model.apps + DataManager.shared.model.hiddenApps
+        for model in models {
+            guard let installed = model.appInfo.sourceInstallContext,
+                  installed.sourceURL == sourceURL else { continue }
+            let app = source.apps.first { $0.bundleIdentifier == installed.bundleIdentifier }
+            let latest = app?.latestVersion.map {
+                LCSourceInstallContext(sourceURL: sourceURL,
+                                       bundleIdentifier: installed.bundleIdentifier,
+                                       version: $0.version, buildVersion: $0.buildVersion,
+                                       releaseDate: $0.releaseDate, downloadURL: $0.downloadURL)
+            }
+            let update = latest.flatMap { $0.isNewer(than: installed) ? $0 : nil }
+            if model.sourceUpdate != update {
+                model.appInfo.availableSourceUpdate = update
+                model.sourceUpdate = update
+            }
+        }
+    }
+
     private func loadStoredSources() {
         let defaults = UserDefaults.standard
         let stored = defaults.array(forKey: defaultsKey) as? [String] ?? []
@@ -277,6 +303,9 @@ final class AltStoreSourcesViewModel: ObservableObject {
         }
         if trimmed.hasPrefix("/") {
             return URL(fileURLWithPath: trimmed)
+        }
+        if let repositoryURL = LCGitHubSource.repositoryURL(from: trimmed) {
+            return repositoryURL
         }
         if let url = URL(string: trimmed), let scheme = url.scheme, !scheme.isEmpty {
             return url
@@ -370,6 +399,10 @@ private extension AltStoreSourcesViewModel {
 
 enum AltStoreSourceLoader {
     static func load(from url: URL, ignoreCache: Bool = false) async throws -> (AltStoreSource, Data) {
+        if let repositoryURL = LCGitHubSource.repositoryURL(from: url.absoluteString) {
+            let data = try await LCGitHubSource.load(from: repositoryURL, ignoreCache: ignoreCache)
+            return (try decode(from: data, baseURL: repositoryURL), data)
+        }
         var request = URLRequest(url: url)
         if ignoreCache {
             request.cachePolicy = .reloadIgnoringLocalCacheData
@@ -575,7 +608,7 @@ struct LCSourcesView: View {
                                     isFiltering: isFiltering,
                                     isExpanded: expandedSources.contains(item.id),
                                     onRefresh: { Task { await viewModel.refreshSource(item) } },
-                                    onInstall: install(app:),
+                                    onInstall: { app in install(app: app, sourceURL: item.url) },
                                     onRemove: { sourcePendingRemoval = item },
                                     toggleExpanded: { toggleExpansion(for: item.id) }
                                 )
@@ -742,19 +775,22 @@ struct LCSourcesView: View {
     }
     
     @MainActor
-    private func install(app: AltStoreSourceApp) {
-        guard let downloadURL = app.latestVersion?.downloadURL else {
+    private func install(app: AltStoreSourceApp, sourceURL: URL) {
+        guard let latest = app.latestVersion else {
             errorMessage = "lc.sources.error.missingDownload".loc
             return
         }
         withAnimation {
             DataManager.shared.model.selectedTab = .apps
         }
+        let context = LCSourceInstallContext(sourceURL: sourceURL,
+                                             bundleIdentifier: app.bundleIdentifier,
+                                             version: latest.version, buildVersion: latest.buildVersion,
+                                             releaseDate: latest.releaseDate, downloadURL: latest.downloadURL)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-            NotificationCenter.default.post(name: NSNotification.InstallAppNotification, object: ["url": downloadURL])
+            NotificationCenter.default.post(name: NSNotification.InstallAppNotification,
+                                            object: ["url": latest.downloadURL, "sourceInstallContext": context])
         }
-
-
     }
     
     private func toggleExpansion(for id: URL) {
@@ -832,7 +868,7 @@ private struct ManageSourcesSheet: View {
                 
                 Section {
                     VStack(alignment: .leading, spacing: 12) {
-                        TextField("https://example.com/source.json", text: $manualSourceValue)
+                        TextField("lc.sources.manage.urlPlaceholder".loc, text: $manualSourceValue)
                             .textContentType(.URL)
                             .keyboardType(.URL)
                             .autocapitalization(.none)
@@ -856,6 +892,8 @@ private struct ManageSourcesSheet: View {
                     .padding(.vertical, 4)
                 } header: {
                     Text("lc.sources.manage.manual".loc)
+                } footer: {
+                    Text("lc.sources.manage.githubHint".loc)
                 }
             }
             .listStyle(.insetGrouped)

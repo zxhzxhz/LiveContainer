@@ -649,7 +649,12 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
         }
         .onReceive(NotificationCenter.default.publisher(for: NSNotification.InstallAppNotification)) { obj in
             if let obj2 = obj.object as? [String: Any], let installUrl = obj2["url"] as? URL {
-                Task { await installFromUrl(urlStr: installUrl.absoluteString) }
+                let sourceContext = obj2["sourceInstallContext"] as? LCSourceInstallContext
+                let updateTarget = obj2["updateTarget"] as? LCAppModel
+                Task {
+                    await installFromUrl(urlStr: installUrl.absoluteString,
+                                         sourceContext: sourceContext, updateTarget: updateTarget)
+                }
             }
         }
 
@@ -865,7 +870,8 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
         extract(path, destination, progress)
     }
     
-    func installIpaFile(_ url:URL) async throws {
+    func installIpaFile(_ url: URL, sourceContext: LCSourceInstallContext? = nil,
+                        updateTarget: LCAppModel? = nil) async throws {
         let fm = FileManager()
         
         let installProgress = Progress.discreteProgress(totalUnitCount: 100)
@@ -877,13 +883,13 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
         }
         let decompressProgress = Progress.discreteProgress(totalUnitCount: 100)
         installProgress.addChild(decompressProgress, withPendingUnitCount: 80)
-        let payloadPath = fm.temporaryDirectory.appendingPathComponent("Payload")
-        if fm.fileExists(atPath: payloadPath.path) {
-            try fm.removeItem(at: payloadPath)
-        }
-        
+        let workDir = fm.temporaryDirectory.appendingPathComponent("UIInstall_\(UUID().uuidString)", isDirectory: true)
+        try fm.createDirectory(at: workDir, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: workDir) }
+        let payloadPath = workDir.appendingPathComponent("Payload")
+
         // decompress
-        guard await decompress(url.path, fm.temporaryDirectory.path, decompressProgress) == 0 else {
+        guard await decompress(url.path, workDir.path, decompressProgress) == 0 else {
             throw "lc.appList.urlFileIsNotIpaError".loc
         }
 
@@ -901,41 +907,45 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
 
         let appFolderPath = payloadPath.appendingPathComponent(appBundleName)
         
-        guard let newAppInfo = LCAppInfo(bundlePath: appFolderPath.path) else {
+        guard let newAppInfo = LCAppInfo(bundlePath: appFolderPath.path),
+              let bundleID = newAppInfo.bundleIdentifier(), !bundleID.isEmpty, bundleID != "Unknown" else {
             throw "lc.appList.infoPlistCannotReadError".loc
         }
 
-        var appRelativePath = "\(newAppInfo.bundleIdentifier()!.sanitizeNonACSII()).app"
+        var appRelativePath = "\(bundleID.sanitizeNonACSII()).app"
         var outputFolder = LCPath.bundlePath.appendingPathComponent(appRelativePath)
-        var appToReplace : LCAppModel? = nil
-        // Folder exist! show alert for user to choose which bundle to replace
-        var sameBundleIdApp = sharedModel.apps.filter { app in
-            return app.appInfo.bundleIdentifier()! == newAppInfo.bundleIdentifier()
+        var appToReplace: LCAppModel?
+        var sameBundleIdApp = sharedModel.apps.filter { $0.bundleIdentifier == bundleID }
+        if sameBundleIdApp.isEmpty {
+            sameBundleIdApp = sharedModel.hiddenApps.filter { $0.bundleIdentifier == bundleID }
         }
-        if sameBundleIdApp.count == 0 {
-            sameBundleIdApp = sharedModel.hiddenApps.filter { app in
-                return app.appInfo.bundleIdentifier()! == newAppInfo.bundleIdentifier()
+        // A visible copy with the same ID must not bypass the target's lock.
+        let needsAuthentication = updateTarget.map { $0.uiIsHidden || $0.uiIsLocked }
+            ?? sameBundleIdApp.contains { $0.uiIsHidden }
+        if needsAuthentication && !sharedModel.isHiddenAppUnlocked {
+            guard try await LCUtils.authenticateUser() else {
+                installprogressVisible = false
+                return
             }
-            
-            // we found a hidden app, we need to authenticate before proceeding
-            if sameBundleIdApp.count > 0 && !sharedModel.isHiddenAppUnlocked {
-                do {
-                    if !(try await LCUtils.authenticateUser()) {
-                        self.installprogressVisible = false
-                        return
-                    }
-                } catch {
-                    errorInfo = error.localizedDescription
-                    errorShow = true
-                    self.installprogressVisible = false
-                    return
-                }
-            }
-            
         }
-        
-        if fm.fileExists(atPath: outputFolder.path) || sameBundleIdApp.count > 0 {
-            appRelativePath = "\(newAppInfo.bundleIdentifier()!)_\(Int(CFAbsoluteTimeGetCurrent())).app"
+
+        if let updateTarget {
+            // GitHub identifiers are synthetic. Check the actual IPA against the
+            // selected copy and ensure the refresh result is still current.
+            guard (sharedModel.apps + sharedModel.hiddenApps).contains(where: { $0 === updateTarget }),
+                  bundleID == updateTarget.bundleIdentifier,
+                  let path = updateTarget.appInfo.relativeBundlePath, !path.isEmpty,
+                  let installed = updateTarget.appInfo.sourceInstallContext,
+                  let sourceContext, sourceContext == updateTarget.sourceUpdate,
+                  sourceContext.isNewer(than: installed) else {
+                throw "lc.sources.error.updateBundleMismatch".loc
+            }
+            appToReplace = updateTarget
+            appRelativePath = path
+            outputFolder = (updateTarget.uiIsShared ? LCPath.lcGroupBundlePath : LCPath.bundlePath)
+                .appendingPathComponent(path)
+        } else if fm.fileExists(atPath: outputFolder.path) || !sameBundleIdApp.isEmpty {
+            appRelativePath = "\(bundleID.sanitizeNonACSII())_\(Int(CFAbsoluteTimeGetCurrent())).app"
             
             self.installOptions = [AppReplaceOption(isReplace: false, nameOfFolderToInstall: appRelativePath)]
             
@@ -946,7 +956,6 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
             guard let installOptionChosen = await installReplaceAlert.open() else {
                 // user cancelled
                 self.installprogressVisible = false
-                try fm.removeItem(at: payloadPath)
                 return
             }
             
@@ -957,9 +966,6 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
             }
             appRelativePath = installOptionChosen.nameOfFolderToInstall
             appToReplace = installOptionChosen.appToReplace
-            if installOptionChosen.isReplace {
-                try fm.removeItem(at: outputFolder)
-            }
         }
         // Move, sign and register through the shared install pipeline.
         let result = try await LCAppInstallerService.shared.finalizeInstalledApp(
@@ -967,7 +973,8 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
             appRelativePath: appRelativePath,
             outputFolder: outputFolder,
             appToReplace: appToReplace,
-            progress: installProgress
+            progress: installProgress,
+            sourceContext: sourceContext
         )
         // Keep the list view as the model delegate so JIT prompts still work.
         result.model.delegate = self
@@ -1059,7 +1066,8 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
         }
     }
     
-    func installFromUrl(urlStr: String) async {
+    func installFromUrl(urlStr: String, sourceContext: LCSourceInstallContext? = nil,
+                        updateTarget: LCAppModel? = nil) async {
         // ignore any install request if we are installing another app
         if self.installprogressVisible {
             return
@@ -1129,7 +1137,7 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
             }
             
             do {
-                try await installIpaFile(installUrl)
+                try await installIpaFile(installUrl, sourceContext: sourceContext, updateTarget: updateTarget)
             } catch {
                 errorInfo = error.localizedDescription
                 errorShow = true
@@ -1154,17 +1162,13 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
         
         do {
             let fileManager = FileManager.default
-            let destinationURL = fileManager.temporaryDirectory.appendingPathComponent(installUrl.lastPathComponent)
-            if fileManager.fileExists(atPath: destinationURL.path) {
-                try fileManager.removeItem(at: destinationURL)
-            }
-            
+            let destinationURL = fileManager.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).ipa")
+            defer { try? fileManager.removeItem(at: destinationURL) }
             try await downloadHelper.download(url: installUrl, to: destinationURL)
             if downloadHelper.cancelled {
                 return
             }
-            try await installIpaFile(destinationURL)
-            try fileManager.removeItem(at: destinationURL)
+            try await installIpaFile(destinationURL, sourceContext: sourceContext, updateTarget: updateTarget)
         } catch {
             errorInfo = error.localizedDescription
             errorShow = true

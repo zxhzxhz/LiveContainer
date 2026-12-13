@@ -10,6 +10,7 @@ final class LCAppBannerRootView: UIView {
     static let bannerHeight: CGFloat = 88
 
     let runControl = LCAppBannerRunControl()
+    let updateControl = LCAppBannerRunControl()
 
     private let visualBackgroundView = UIView()
     private let iconImageView = UIImageView()
@@ -24,6 +25,9 @@ final class LCAppBannerRootView: UIView {
     private let nameSpacer = UIView()
     private let nameStack = UIStackView()
     private let detailStack = UIStackView()
+    private var detailTrailingToRunConstraint: NSLayoutConstraint!
+    private var detailTrailingToUpdateConstraint: NSLayoutConstraint!
+    private var minimumNameWidthConstraint: NSLayoutConstraint!
 
     private var isControllerFocused = false
     private var currentAccentColor: UIColor = .systemBlue
@@ -85,8 +89,10 @@ final class LCAppBannerRootView: UIView {
         nameLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         nameLabel.setContentHuggingPriority(.defaultHigh, for: .horizontal)
         nameLabel.setContentCompressionResistancePriority(.required, for: .vertical)
+        minimumNameWidthConstraint = nameLabel.widthAnchor.constraint(greaterThanOrEqualToConstant: 60)
+        minimumNameWidthConstraint.priority = UILayoutPriority(998)
         for badge in [sharedBadge, jitBadge, bit32Badge, lockBadge] {
-            // Badges must never be squeezed by a wrapping name.
+            // Keep badges readable until the narrowest layouts need room for text.
             badge.setContentCompressionResistancePriority(.required, for: .horizontal)
             badge.setContentHuggingPriority(.required, for: .horizontal)
         }
@@ -116,10 +122,17 @@ final class LCAppBannerRootView: UIView {
         detailStack.isAccessibilityElement = true
 
         runControl.translatesAutoresizingMaskIntoConstraints = false
+        updateControl.translatesAutoresizingMaskIntoConstraints = false
+        updateControl.setTitle("↑")
+        updateControl.isHidden = true
         addSubview(visualBackgroundView)
         addSubview(iconImageView)
         addSubview(detailStack)
+        addSubview(updateControl)
         addSubview(runControl)
+
+        detailTrailingToRunConstraint = detailStack.trailingAnchor.constraint(lessThanOrEqualTo: runControl.leadingAnchor, constant: -10)
+        detailTrailingToUpdateConstraint = detailStack.trailingAnchor.constraint(lessThanOrEqualTo: updateControl.leadingAnchor, constant: -10)
 
         let detailTopConstraint = detailStack.topAnchor.constraint(greaterThanOrEqualTo: topAnchor, constant: 10)
         let detailBottomConstraint = detailStack.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor, constant: -10)
@@ -140,10 +153,16 @@ final class LCAppBannerRootView: UIView {
             iconImageView.heightAnchor.constraint(equalToConstant: 60),
 
             detailStack.leadingAnchor.constraint(equalTo: iconImageView.trailingAnchor, constant: 10),
-            detailStack.trailingAnchor.constraint(lessThanOrEqualTo: runControl.leadingAnchor, constant: -10),
+            detailTrailingToRunConstraint,
             detailStack.centerYAnchor.constraint(equalTo: centerYAnchor),
             detailTopConstraint,
             detailBottomConstraint,
+            minimumNameWidthConstraint,
+
+            updateControl.trailingAnchor.constraint(equalTo: runControl.leadingAnchor, constant: -8),
+            updateControl.centerYAnchor.constraint(equalTo: runControl.centerYAnchor),
+            updateControl.widthAnchor.constraint(equalToConstant: 70),
+            updateControl.heightAnchor.constraint(equalToConstant: 32),
 
             runControl.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -14),
             runControl.centerYAnchor.constraint(equalTo: centerYAnchor),
@@ -154,15 +173,19 @@ final class LCAppBannerRootView: UIView {
 
     /// Horizontal space taken by paddings, the icon and the run button.
     private static let nonTextHorizontalSpace: CGFloat = 178
+    private static let updateControlHorizontalSpace: CGFloat = 78
 
-    /// Horizontal space currently occupied by the visible badges
-    /// (16pt each plus the 8pt stack spacing).
-    private var activeBadgesWidth: CGFloat {
-        var total: CGFloat = 0
-        for badge in [sharedBadge, jitBadge, bit32Badge, lockBadge] where !badge.isHidden {
-            total += 24
-        }
-        return total
+    private func updateNameLayout(forStackWidth width: CGFloat) {
+        let stackWidth = max(0, width)
+        let badges = [sharedBadge, jitBadge, bit32Badge, lockBadge].filter { !$0.isHidden }
+        let badgeWidth = CGFloat(badges.count) * 16
+        let minimumNameWidth = min(60, max(0, stackWidth - badgeWidth))
+        // Include the final spacing before nameSpacer, then tighten gaps before text.
+        let spacingCount = CGFloat(badges.count + 1)
+        let spacing = min(8, max(0, (stackWidth - minimumNameWidth - badgeWidth) / spacingCount))
+        minimumNameWidthConstraint.constant = minimumNameWidth
+        nameStack.spacing = spacing
+        setPreferredMaxLayoutWidth(max(1, stackWidth - badgeWidth - spacingCount * spacing))
     }
 
     /// Height needed to show the given width without clipping the name or the
@@ -171,8 +194,9 @@ final class LCAppBannerRootView: UIView {
         guard width > 0 else {
             return Self.bannerHeight
         }
-        let availableStackWidth = max(80, width - Self.nonTextHorizontalSpace)
-        setPreferredMaxLayoutWidth(max(60, availableStackWidth - activeBadgesWidth))
+        let updateSpace = updateControl.isHidden ? 0 : Self.updateControlHorizontalSpace
+        let availableStackWidth = max(0, width - Self.nonTextHorizontalSpace - updateSpace)
+        updateNameLayout(forStackWidth: availableStackWidth)
 
         let fittedHeight = systemLayoutSizeFitting(
             CGSize(width: width, height: UIView.layoutFittingCompressedSize.height),
@@ -186,10 +210,9 @@ final class LCAppBannerRootView: UIView {
         super.layoutSubviews()
         // Rotation or iPad split view changes the available width after the
         // initial measurement; keep the wrapping width in sync.
-        let stackWidth = detailStack.bounds.width
-        if stackWidth > 0 {
-            setPreferredMaxLayoutWidth(max(60, stackWidth - activeBadgesWidth))
-        }
+        let updateSpace = updateControl.isHidden ? 0 : Self.updateControlHorizontalSpace
+        let availableStackWidth = max(0, bounds.width - Self.nonTextHorizontalSpace - updateSpace)
+        updateNameLayout(forStackWidth: availableStackWidth)
     }
 
     /// Updating preferredMaxLayoutWidth invalidates the label's intrinsic size,
@@ -287,6 +310,22 @@ final class LCAppBannerRootView: UIView {
             progress: model.signProgress,
             isEnabled: !model.isAppRunning
         )
+
+        let showsUpdate = model.sourceUpdate != nil
+        if updateControl.isHidden == showsUpdate {
+            detailTrailingToRunConstraint.isActive = !showsUpdate
+            detailTrailingToUpdateConstraint.isActive = showsUpdate
+            updateControl.isHidden = !showsUpdate
+            invalidateIntrinsicContentSize()
+            setNeedsLayout()
+        }
+        updateControl.update(
+            color: .systemGreen,
+            isSigning: false,
+            progress: 0,
+            isEnabled: !model.isAppRunning && !model.isSigningInProgress && DataManager.shared.model.multiLCStatus != 2
+        )
+        updateControl.accessibilityLabel = "lc.sources.update.accessibility %@".localizeWithFormat(model.displayName)
 
         var accessibilityParts = [model.displayName, "\(model.version) - \(model.bundleIdentifier)"]
         if !model.uiRemark.isEmpty {
@@ -422,8 +461,11 @@ private final class LCAppBannerBadgeView: UIView {
 
         contentView.translatesAutoresizingMaskIntoConstraints = false
         addSubview(contentView)
+        let preferredWidthConstraint = widthAnchor.constraint(equalToConstant: 16)
+        // Only sacrifice badge width when even zero spacing exhausts the text area.
+        preferredWidthConstraint.priority = UILayoutPriority(999)
         NSLayoutConstraint.activate([
-            widthAnchor.constraint(equalToConstant: 16),
+            preferredWidthConstraint,
             heightAnchor.constraint(equalToConstant: 16),
             contentView.leadingAnchor.constraint(equalTo: leadingAnchor),
             contentView.trailingAnchor.constraint(equalTo: trailingAnchor),
@@ -510,6 +552,11 @@ final class LCAppBannerRunControl: UIControl {
 
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
         bounds.insetBy(dx: -4, dy: -6).contains(point)
+    }
+
+    func setTitle(_ title: String) {
+        titleLabel.text = title
+        accessibilityLabel = title
     }
 
     func update(color: UIColor, isSigning: Bool, progress: Double, isEnabled: Bool) {
